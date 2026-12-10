@@ -1,0 +1,69 @@
+# Builds MAKII for Windows, macOS and Linux and publishes them as a GitHub Release.
+# Start: Actions > "MAKII release" > Run workflow (or push a tag v*).
+# Fixed download links: https://github.com/Ranjasonsafidy/MAKII-ordi/releases/latest/download/<file>
+name: MAKII release
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: win
+          - os: macos-latest
+            target: mac
+          - os: ubuntu-latest
+            target: linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npm run dist:${{ matrix.target }} -- --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MAKII-${{ matrix.target }}
+          path: |
+            release/MAKII-Windows-Setup.exe
+            release/MAKII-Windows-Portable.exe
+            release/MAKII-Mac.dmg
+            release/MAKII-Linux.AppImage
+            release/MAKII-Linux.tar.gz
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: One ZIP with everything
+        run: |
+          cd out
+          ls -la
+          zip -9 ../MAKII-Tout.zip MAKII-Windows-Setup.exe MAKII-Windows-Portable.exe MAKII-Mac.dmg MAKII-Linux.AppImage MAKII-Linux.tar.gz
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=v$(node -p "require('./package.json').version")
+          gh release delete "$VERSION" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$VERSION" --latest --title "MAKII ${VERSION#v} pour ordinateur" \
+            --notes "MAKII pour Windows, Mac et Linux. Voir le README pour les liens directs." \
+            out/MAKII-Windows-Setup.exe out/MAKII-Windows-Portable.exe out/MAKII-Mac.dmg \
+            out/MAKII-Linux.AppImage out/MAKII-Linux.tar.gz MAKII-Tout.zip
