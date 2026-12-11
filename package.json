@@ -7,7 +7,7 @@
     "name": "Toly R.S",
     "email": "276470322+Ranjasonsafidy@users.noreply.github.com"
   },
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "UNLICENSED",
   "private": true,
   "main": "main.js",
   "scripts": {
@@ -77,6 +77,12 @@
         "libuuid1",
         "libsecret-1-0"
       ]
+    },
+    "rpm": {
+      "fpm": [
+        "--rpm-rpmbuild-define=_build_id_links none"
+      ],
+      "compression": "xz"
     }
   },
   "allowScripts": {
