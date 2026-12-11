@@ -80,9 +80,10 @@
     },
     "rpm": {
       "fpm": [
-        "--rpm-rpmbuild-define=_build_id_links none"
-      ],
-      "compression": "xz"
+        "--rpm-rpmbuild-define=_build_id_links none",
+        "--rpm-compression",
+        "xz"
+      ]
     }
   },
   "allowScripts": {

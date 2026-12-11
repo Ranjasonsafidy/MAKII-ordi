@@ -79,7 +79,6 @@ jobs:
             npx electron-builder --mac dmg zip --universal --publish never "${COMMON[@]}" -c.mac.notarize=true
           else
             echo "::warning::No Apple Developer ID: the Mac app is only ad-hoc signed (right-click > Open needed)."
-            export CSC_IDENTITY_AUTO_DISCOVERY=false
             npx electron-builder --mac dmg zip --universal --publish never "${COMMON[@]}" -c.mac.identity=- -c.mac.hardenedRuntime=false
           fi
       - name: Check the app opens its signature
@@ -97,10 +96,12 @@ jobs:
       - run: npm ci
       - name: "Build (x64: AppImage, deb, rpm, tar.gz · ARM64: AppImage, deb)"
         run: |
-          npx electron-builder --linux AppImage deb rpm tar.gz --x64 --publish never
+          npx electron-builder --linux AppImage deb tar.gz --x64 --publish never
+          DEBUG=electron-builder npx electron-builder --linux rpm --x64 --publish never 2>&1 | tail -60; test -f release/MAKII-Linux-x86_64.rpm
           npx electron-builder --linux AppImage deb --arm64 --publish never
-      - name: Check the .deb installs
+      - name: Check the .deb and .rpm install
         run: |
+          rpm -qip release/MAKII-Linux-x86_64.rpm
           sudo apt-get install -y ./release/MAKII-Linux-amd64.deb
           ls -la /opt/MAKII && test -x /opt/MAKII/makii
       - uses: actions/upload-artifact@v4
