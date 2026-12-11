@@ -27,6 +27,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci
+      - run: npm run prepare-game
       - name: "Build (x64 installer + portable, ARM64 installer, 32-bit installer)"
         env:
           WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
@@ -54,6 +55,16 @@ jobs:
           npx electron-builder --win nsis portable --x64 --publish never "${SIGN[@]}"
           npx electron-builder --win nsis --arm64 --publish never "${SIGN[@]}"
           npx electron-builder --win nsis --ia32 --publish never "${SIGN[@]}"
+      - name: "Test: silent install, then MAKII must start and keep running"
+        shell: pwsh
+        run: |
+          Start-Process -Wait -FilePath release/MAKII-Windows-x64-Setup.exe -ArgumentList '/S'
+          $exe = Join-Path $env:LOCALAPPDATA 'Programs/MAKII/MAKII.exe'
+          if (-not (Test-Path $exe)) { throw "not installed: $exe" }
+          $p = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 15
+          if ($p.HasExited) { throw "MAKII stopped (exit $($p.ExitCode))" }
+          "MAKII is running"; Stop-Process -Id $p.Id -Force
       - uses: actions/upload-artifact@v4
         with: { name: win, path: 'release/MAKII-*.exe', if-no-files-found: error }
 
@@ -64,6 +75,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci
+      - run: npm run prepare-game
       - name: "Build (universal: Intel + Apple Silicon)"
         env:
           MAC_CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
@@ -105,6 +117,7 @@ jobs:
         with: { node-version: 22 }
       - run: sudo apt-get update && sudo apt-get install -y rpm
       - run: npm ci
+      - run: npm run prepare-game
       - name: "Build (x64: AppImage, deb, rpm, tar.gz · ARM64: AppImage, deb)"
         run: |
           npx electron-builder --linux AppImage deb rpm tar.gz --x64 --publish never
@@ -124,8 +137,26 @@ jobs:
             release/MAKII-Linux-*.tar.gz
           if-no-files-found: error
 
+  linux-test:
+    needs: linux
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: linux, path: out }
+      - name: "Test on Ubuntu 24.04: .deb installs and MAKII keeps running"
+        run: |
+          sudo apt-get update && sudo apt-get install -y xvfb ./out/MAKII-Linux-amd64.deb
+          set +e; xvfb-run -a timeout 20 /opt/MAKII/makii; code=$?; set -e
+          echo "exit code $code (124 = still running after 20 s)"; test $code -eq 124
+      - name: "Test on Ubuntu 24.04: AppImage starts"
+        run: |
+          sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2
+          chmod +x out/MAKII-Linux-x86_64.AppImage
+          set +e; xvfb-run -a timeout 20 out/MAKII-Linux-x86_64.AppImage; code=$?; set -e
+          echo "exit code $code"; test $code -eq 124
+
   release:
-    needs: [windows, mac, linux]
+    needs: [windows, mac, linux, linux-test]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -144,6 +175,8 @@ jobs:
           done
           ls -la
           zip -0 ../MAKII-Tout.zip *
+          sha256sum * ../MAKII-Tout.zip | sed 's#\.\./##' > SHA256SUMS.txt
+          cat SHA256SUMS.txt
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}

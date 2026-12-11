@@ -17,6 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci
+      - run: npm run prepare-game
       - name: "Build Store package (x64 + ARM64)"
         env:
           ID_NAME: ${{ vars.STORE_IDENTITY_NAME }}

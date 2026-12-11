@@ -1,7 +1,7 @@
 {
   "name": "makii-desktop",
   "productName": "MAKII",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "MAKII - 3D game: a ring-tailed lemur leaps across Madagascar",
   "author": {
     "name": "Toly R.S",
@@ -11,14 +11,13 @@
   "private": true,
   "main": "main.js",
   "scripts": {
-    "start": "electron .",
-    "dist:win": "electron-builder --win nsis portable --x64 && electron-builder --win nsis --arm64 && electron-builder --win nsis --ia32",
-    "dist:mac": "electron-builder --mac dmg zip --universal",
-    "dist:linux": "electron-builder --linux AppImage deb rpm tar.gz --x64 && electron-builder --linux AppImage deb --arm64"
+    "prepare-game": "node scripts/prepare-game.cjs",
+    "start": "npm run prepare-game && electron .",
+    "smoke": "node scripts/prepare-game.cjs && electron ."
   },
   "devDependencies": {
-    "electron": "^33.2.0",
-    "electron-builder": "^25.1.8"
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
   },
   "build": {
     "appId": "com.tolyrs.makii",
@@ -30,11 +29,12 @@
     },
     "files": [
       "main.js",
+      "preload.js",
+      "ads-config.json",
       "game/index.html"
     ],
     "win": {
-      "icon": "build/icon.png",
-      "publisherName": "Toly R.S"
+      "icon": "build/icon.png"
     },
     "nsis": {
       "oneClick": false,
@@ -52,7 +52,7 @@
       "icon": "build/icon.png",
       "category": "public.app-category.arcade-games",
       "hardenedRuntime": true,
-      "minimumSystemVersion": "10.15",
+      "minimumSystemVersion": "12.0",
       "artifactName": "MAKII-Mac.${ext}"
     },
     "linux": {
@@ -97,10 +97,19 @@
       ],
       "showNameOnTiles": false,
       "artifactName": "MAKII-Store-${arch}.${ext}"
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "loadBrowserProcessSpecificV8Snapshot": false
     }
   },
+  "homepage": "https://github.com/Ranjasonsafidy/MAKII-ordi",
   "allowScripts": {
-    "electron@33.4.11": true
-  },
-  "homepage": "https://github.com/Ranjasonsafidy/MAKII-ordi"
+    "electron@45.7.0": true
+  }
 }
