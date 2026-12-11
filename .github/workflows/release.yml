@@ -79,15 +79,26 @@ jobs:
             npx electron-builder --mac dmg zip --universal --publish never "${COMMON[@]}" -c.mac.notarize=true
           else
             echo "::warning::No Apple Developer ID: the Mac app is only ad-hoc signed (right-click > Open needed)."
-            npx electron-builder --mac dmg zip --universal --publish never "${COMMON[@]}" -c.mac.identity=- -c.mac.hardenedRuntime=false
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+            npx electron-builder --mac dir --universal --publish never "${COMMON[@]}" -c.mac.hardenedRuntime=false
+            APP=release/mac-universal/MAKII.app
+            xattr -cr "$APP"
+            codesign --force --deep --sign - --entitlements build/entitlements.mac.plist "$APP"
+            mkdir -p dmgroot && cp -R "$APP" dmgroot/ && ln -s /Applications dmgroot/Applications
+            hdiutil create -volname MAKII -srcfolder dmgroot -ov -format UDZO release/MAKII-Mac.dmg
+            ditto -c -k --sequesterRsrc --keepParent "$APP" release/MAKII-Mac.zip
           fi
       - name: Check the app opens its signature
-        run: codesign --verify --deep --strict --verbose=2 release/mac-universal/MAKII.app
+        run: |
+          codesign --verify --deep --strict --verbose=2 release/mac-universal/MAKII.app
+          release/mac-universal/MAKII.app/Contents/MacOS/MAKII & PID=$!
+          sleep 15
+          kill -0 $PID && echo "MAKII is running" && kill $PID
       - uses: actions/upload-artifact@v4
         with: { name: mac, path: 'release/MAKII-Mac.*', if-no-files-found: error }
 
   linux:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04   # the rpm tool used by electron-builder fails with Ubuntu 24's rpm 4.19
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -96,8 +107,7 @@ jobs:
       - run: npm ci
       - name: "Build (x64: AppImage, deb, rpm, tar.gz · ARM64: AppImage, deb)"
         run: |
-          npx electron-builder --linux AppImage deb tar.gz --x64 --publish never
-          DEBUG=electron-builder npx electron-builder --linux rpm --x64 --publish never 2>&1 | tail -60; test -f release/MAKII-Linux-x86_64.rpm
+          npx electron-builder --linux AppImage deb rpm tar.gz --x64 --publish never
           npx electron-builder --linux AppImage deb --arm64 --publish never
       - name: Check the .deb and .rpm install
         run: |
