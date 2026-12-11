@@ -1,0 +1,36 @@
+# Builds the Microsoft Store package (.appx) for MAKII. Start: Actions > "MAKII Microsoft Store" > Run workflow.
+# Download the result under "Artifacts" and upload it in Partner Center (Packages).
+name: MAKII Microsoft Store
+on:
+  workflow_dispatch:
+
+jobs:
+  # Microsoft Store package (MSIX/.appx). Not published in the release: upload it in Partner Center.
+  # Set the 3 values from Partner Center > MAKII > Product identity as repository VARIABLES:
+  #   STORE_IDENTITY_NAME (Package/Identity/Name), STORE_PUBLISHER (Package/Identity/Publisher, "CN=..."),
+  #   STORE_PUBLISHER_DISPLAY_NAME (Package/Properties/PublisherDisplayName)
+  store:
+    runs-on: windows-latest
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - name: "Build Store package (x64 + ARM64)"
+        env:
+          ID_NAME: ${{ vars.STORE_IDENTITY_NAME }}
+          ID_PUB: ${{ vars.STORE_PUBLISHER }}
+          ID_PUB_NAME: ${{ vars.STORE_PUBLISHER_DISPLAY_NAME }}
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: |
+          ID=()
+          if [ -n "$ID_NAME" ] && [ -n "$ID_PUB" ]; then
+            ID=(-c.appx.identityName="$ID_NAME" -c.appx.publisher="$ID_PUB" -c.appx.publisherDisplayName="$ID_PUB_NAME")
+          else
+            echo "::warning::Store variables not set: the package uses test identity values and cannot be submitted yet."
+          fi
+          npx electron-builder --win appx --x64 --arm64 --publish never "${ID[@]}"
+          ls -la release
+      - uses: actions/upload-artifact@v4
+        with: { name: MAKII-Microsoft-Store, path: 'release/MAKII-Store-*.appx', if-no-files-found: error }

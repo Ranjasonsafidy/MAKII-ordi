@@ -82,6 +82,21 @@
       "fpm": [
         "--rpm-rpmbuild-define=_build_id_links none"
       ]
+    },
+    "appx": {
+      "applicationId": "MAKII",
+      "displayName": "MAKII",
+      "identityName": "TolyRS.MAKII",
+      "publisher": "CN=00000000-0000-0000-0000-000000000000",
+      "publisherDisplayName": "Toly R.S",
+      "backgroundColor": "#2c1840",
+      "languages": [
+        "en-US",
+        "fr-FR",
+        "it-IT"
+      ],
+      "showNameOnTiles": false,
+      "artifactName": "MAKII-Store-${arch}.${ext}"
     }
   },
   "allowScripts": {
