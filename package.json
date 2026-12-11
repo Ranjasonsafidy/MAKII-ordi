@@ -3,15 +3,18 @@
   "productName": "MAKII",
   "version": "2.2.0",
   "description": "MAKII - 3D game: a ring-tailed lemur leaps across Madagascar",
-  "author": "Toly R.S",
+  "author": {
+    "name": "Toly R.S",
+    "email": "276470322+Ranjasonsafidy@users.noreply.github.com"
+  },
   "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist:win": "electron-builder --win",
-    "dist:mac": "electron-builder --mac",
-    "dist:linux": "electron-builder --linux"
+    "dist:win": "electron-builder --win nsis portable --x64 && electron-builder --win nsis --arm64 && electron-builder --win nsis --ia32",
+    "dist:mac": "electron-builder --mac dmg zip --universal",
+    "dist:linux": "electron-builder --linux AppImage deb rpm tar.gz --x64 && electron-builder --linux AppImage deb --arm64"
   },
   "devDependencies": {
     "electron": "^33.2.0",
@@ -31,66 +34,53 @@
     ],
     "win": {
       "icon": "build/icon.png",
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
-          "target": "portable",
-          "arch": [
-            "x64"
-          ]
-        }
-      ]
+      "publisherName": "Toly R.S"
     },
     "nsis": {
       "oneClick": false,
+      "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "artifactName": "MAKII-Windows-Setup.${ext}"
+      "createStartMenuShortcut": true,
+      "shortcutName": "MAKII",
+      "artifactName": "MAKII-Windows-${arch}-Setup.${ext}"
     },
     "portable": {
-      "artifactName": "MAKII-Windows-Portable.${ext}"
+      "artifactName": "MAKII-Windows-${arch}-Portable.${ext}"
     },
     "mac": {
       "icon": "build/icon.png",
       "category": "public.app-category.arcade-games",
-      "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "universal"
-          ]
-        }
-      ],
-      "artifactName": "MAKII-Mac.${ext}",
-      "identity": "-"
+      "hardenedRuntime": true,
+      "minimumSystemVersion": "10.15",
+      "artifactName": "MAKII-Mac.${ext}"
     },
     "linux": {
       "icon": "build/icon.png",
       "category": "Game",
       "synopsis": "A ring-tailed lemur leaps across Madagascar",
-      "target": [
-        {
-          "target": "AppImage",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
-          "target": "tar.gz",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "artifactName": "MAKII-Linux.${ext}"
+      "maintainer": "Toly R.S <276470322+Ranjasonsafidy@users.noreply.github.com>",
+      "vendor": "Toly R.S",
+      "artifactName": "MAKII-Linux-${arch}.${ext}",
+      "executableName": "makii"
+    },
+    "dmg": {},
+    "deb": {
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0"
+      ]
     }
   },
   "allowScripts": {
     "electron@33.4.11": true
-  }
+  },
+  "homepage": "https://github.com/Ranjasonsafidy/MAKII-ordi"
 }

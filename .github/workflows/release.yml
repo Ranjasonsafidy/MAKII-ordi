@@ -1,6 +1,14 @@
-# Builds MAKII for Windows, macOS and Linux and publishes them as a GitHub Release.
+# Builds MAKII for every desktop system and publishes a GitHub Release.
 # Start: Actions > "MAKII release" > Run workflow (or push a tag v*).
 # Fixed download links: https://github.com/Ranjasonsafidy/MAKII-ordi/releases/latest/download/<file>
+#
+# Signing (optional, removes the Windows SmartScreen and macOS warnings). Add these in
+# Settings > Secrets and variables > Actions. Without them the apps are built unsigned.
+#   Windows, certificate file : WIN_CSC_LINK (the .pfx in base64), WIN_CSC_KEY_PASSWORD
+#   Windows, Azure Artifact Signing : secrets AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET
+#                                     variables AZURE_SIGN_ENDPOINT, AZURE_SIGN_ACCOUNT, AZURE_SIGN_PROFILE, AZURE_SIGN_PUBLISHER
+#   Mac (Apple Developer ID + notarization) : MAC_CSC_LINK (Developer ID Application .p12 in base64),
+#                                     MAC_CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID
 name: MAKII release
 on:
   workflow_dispatch:
@@ -11,52 +19,120 @@ permissions:
   contents: write
 
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            target: win
-          - os: macos-latest
-            target: mac
-          - os: ubuntu-latest
-            target: linux
-    runs-on: ${{ matrix.os }}
+  windows:
+    runs-on: windows-latest
+    defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with:
-          node-version: 20
+        with: { node-version: 22 }
       - run: npm ci
-      - run: npm run dist:${{ matrix.target }} -- --publish never
+      - name: Build (x64 installer + portable, ARM64 installer, 32-bit installer)
         env:
-          CSC_IDENTITY_AUTO_DISCOVERY: false
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZ_ENDPOINT: ${{ vars.AZURE_SIGN_ENDPOINT }}
+          AZ_ACCOUNT: ${{ vars.AZURE_SIGN_ACCOUNT }}
+          AZ_PROFILE: ${{ vars.AZURE_SIGN_PROFILE }}
+          AZ_PUBLISHER: ${{ vars.AZURE_SIGN_PUBLISHER }}
+        run: |
+          SIGN=()
+          if [ -n "$AZURE_CLIENT_SECRET" ] && [ -n "$AZ_ENDPOINT" ]; then
+            echo "Signing with Azure Artifact Signing"
+            SIGN=(-c.win.azureSignOptions.endpoint="$AZ_ENDPOINT" -c.win.azureSignOptions.codeSigningAccountName="$AZ_ACCOUNT"
+                  -c.win.azureSignOptions.certificateProfileName="$AZ_PROFILE" -c.win.azureSignOptions.publisherName="$AZ_PUBLISHER")
+          elif [ -n "$WIN_CSC_LINK" ]; then
+            echo "Signing with the .pfx certificate"
+            export CSC_LINK="$WIN_CSC_LINK" CSC_KEY_PASSWORD="$WIN_CSC_KEY_PASSWORD"
+          else
+            echo "::warning::No Windows certificate: the .exe files are NOT signed (SmartScreen will warn)."
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+          fi
+          npx electron-builder --win nsis portable --x64 --publish never "${SIGN[@]}"
+          npx electron-builder --win nsis --arm64 --publish never "${SIGN[@]}"
+          npx electron-builder --win nsis --ia32 --publish never "${SIGN[@]}"
+      - uses: actions/upload-artifact@v4
+        with: { name: win, path: 'release/MAKII-*.exe', if-no-files-found: error }
+
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - name: Build (universal: Intel + Apple Silicon)
+        env:
+          MAC_CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          MAC_CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          COMMON=(-c.mac.entitlements=build/entitlements.mac.plist -c.mac.entitlementsInherit=build/entitlements.mac.plist)
+          if [ -n "$MAC_CSC_LINK" ] && [ -n "$APPLE_ID" ]; then
+            echo "Signing with Developer ID and notarizing"
+            export CSC_LINK="$MAC_CSC_LINK" CSC_KEY_PASSWORD="$MAC_CSC_KEY_PASSWORD"
+            npx electron-builder --mac dmg zip --universal --publish never "${COMMON[@]}" -c.mac.notarize=true
+          else
+            echo "::warning::No Apple Developer ID: the Mac app is only ad-hoc signed (right-click > Open needed)."
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+            npx electron-builder --mac dmg zip --universal --publish never "${COMMON[@]}" -c.mac.identity=- -c.mac.hardenedRuntime=false
+          fi
+      - name: Check the app opens its signature
+        run: codesign --verify --deep --strict --verbose=2 release/mac-universal/MAKII.app
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: 'release/MAKII-Mac.*', if-no-files-found: error }
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update && sudo apt-get install -y rpm
+      - run: npm ci
+      - name: Build (x64: AppImage, deb, rpm, tar.gz · ARM64: AppImage, deb)
+        run: |
+          npx electron-builder --linux AppImage deb rpm tar.gz --x64 --publish never
+          npx electron-builder --linux AppImage deb --arm64 --publish never
+      - name: Check the .deb installs
+        run: |
+          sudo apt-get install -y ./release/MAKII-Linux-amd64.deb
+          ls -la /opt/MAKII && test -x /opt/MAKII/makii
       - uses: actions/upload-artifact@v4
         with:
-          name: MAKII-${{ matrix.target }}
+          name: linux
           path: |
-            release/MAKII-Windows-Setup.exe
-            release/MAKII-Windows-Portable.exe
-            release/MAKII-Mac.dmg
-            release/MAKII-Linux.AppImage
-            release/MAKII-Linux.tar.gz
+            release/MAKII-Linux-*.AppImage
+            release/MAKII-Linux-*.deb
+            release/MAKII-Linux-*.rpm
+            release/MAKII-Linux-*.tar.gz
           if-no-files-found: error
 
   release:
-    needs: build
+    needs: [windows, mac, linux]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with:
-          path: out
-          merge-multiple: true
-      - name: One ZIP with everything
+        with: { path: out, merge-multiple: true }
+      - name: Stable file names (x64 = no suffix)
         run: |
           cd out
+          mv MAKII-Windows-x64-Setup.exe     MAKII-Windows-Setup.exe
+          mv MAKII-Windows-x64-Portable.exe  MAKII-Windows-Portable.exe
+          mv MAKII-Windows-arm64-Setup.exe   MAKII-Windows-ARM64-Setup.exe
+          mv MAKII-Windows-ia32-Setup.exe    MAKII-Windows-32bit-Setup.exe
+          for f in MAKII-Linux-*; do
+            n=$(echo "$f" | sed -E 's/-(x64|amd64|x86_64)\./\./; s/-(aarch64|arm64)\./-arm64./')
+            [ "$f" != "$n" ] && mv "$f" "$n"
+          done
           ls -la
-          zip -9 ../MAKII-Tout.zip MAKII-Windows-Setup.exe MAKII-Windows-Portable.exe MAKII-Mac.dmg MAKII-Linux.AppImage MAKII-Linux.tar.gz
+          zip -0 ../MAKII-Tout.zip *
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -64,6 +140,4 @@ jobs:
           VERSION=v$(node -p "require('./package.json').version")
           gh release delete "$VERSION" --yes --cleanup-tag 2>/dev/null || true
           gh release create "$VERSION" --latest --title "MAKII ${VERSION#v} pour ordinateur" \
-            --notes "MAKII pour Windows, Mac et Linux. Voir le README pour les liens directs." \
-            out/MAKII-Windows-Setup.exe out/MAKII-Windows-Portable.exe out/MAKII-Mac.dmg \
-            out/MAKII-Linux.AppImage out/MAKII-Linux.tar.gz MAKII-Tout.zip
+            --notes-file RELEASE-NOTES.md out/* MAKII-Tout.zip
