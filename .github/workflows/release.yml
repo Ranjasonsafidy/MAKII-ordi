@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci
-      - name: Build (x64 installer + portable, ARM64 installer, 32-bit installer)
+      - name: "Build (x64 installer + portable, ARM64 installer, 32-bit installer)"
         env:
           WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
@@ -64,7 +64,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci
-      - name: Build (universal: Intel + Apple Silicon)
+      - name: "Build (universal: Intel + Apple Silicon)"
         env:
           MAC_CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
           MAC_CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
@@ -95,7 +95,7 @@ jobs:
         with: { node-version: 22 }
       - run: sudo apt-get update && sudo apt-get install -y rpm
       - run: npm ci
-      - name: Build (x64: AppImage, deb, rpm, tar.gz · ARM64: AppImage, deb)
+      - name: "Build (x64: AppImage, deb, rpm, tar.gz · ARM64: AppImage, deb)"
         run: |
           npx electron-builder --linux AppImage deb rpm tar.gz --x64 --publish never
           npx electron-builder --linux AppImage deb --arm64 --publish never
@@ -120,7 +120,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { path: out, merge-multiple: true }
-      - name: Stable file names (x64 = no suffix)
+      - name: "Stable file names (x64 = no suffix)"
         run: |
           cd out
           mv MAKII-Windows-x64-Setup.exe     MAKII-Windows-Setup.exe
