@@ -11,7 +11,6 @@ Liens directs (toujours la dernière version) :
 | **Windows 10/11** (la plupart des PC) | [MAKII-Windows-Setup.exe](https://github.com/Ranjasonsafidy/MAKII-ordi/releases/latest/download/MAKII-Windows-Setup.exe) |
 | Windows sans installation | [MAKII-Windows-Portable.exe](https://github.com/Ranjasonsafidy/MAKII-ordi/releases/latest/download/MAKII-Windows-Portable.exe) |
 | Windows ARM (Surface Pro X, Snapdragon) | [MAKII-Windows-ARM64-Setup.exe](https://github.com/Ranjasonsafidy/MAKII-ordi/releases/latest/download/MAKII-Windows-ARM64-Setup.exe) |
-| Windows 32 bits | [MAKII-Windows-32bit-Setup.exe](https://github.com/Ranjasonsafidy/MAKII-ordi/releases/latest/download/MAKII-Windows-32bit-Setup.exe) |
 | **Mac** (Intel et Apple Silicon) | [MAKII-Mac.dmg](https://github.com/Ranjasonsafidy/MAKII-ordi/releases/latest/download/MAKII-Mac.dmg) · [MAKII-Mac.zip](https://github.com/Ranjasonsafidy/MAKII-ordi/releases/latest/download/MAKII-Mac.zip) |
 | **Linux** (toutes distributions) | [MAKII-Linux.AppImage](https://github.com/Ranjasonsafidy/MAKII-ordi/releases/latest/download/MAKII-Linux.AppImage) |
 | Ubuntu, Debian, Mint | [MAKII-Linux.deb](https://github.com/Ranjasonsafidy/MAKII-ordi/releases/latest/download/MAKII-Linux.deb) |

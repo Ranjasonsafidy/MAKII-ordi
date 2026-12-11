@@ -28,7 +28,7 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci
       - run: npm run prepare-game
-      - name: "Build (x64 installer + portable, ARM64 installer, 32-bit installer)"
+      - name: "Build (x64 installer + portable, ARM64 installer)"
         env:
           WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
@@ -54,7 +54,6 @@ jobs:
           fi
           npx electron-builder --win nsis portable --x64 --publish never "${SIGN[@]}"
           npx electron-builder --win nsis --arm64 --publish never "${SIGN[@]}"
-          npx electron-builder --win nsis --ia32 --publish never "${SIGN[@]}"
       - name: "Test: silent install, then MAKII must start and keep running"
         shell: pwsh
         run: |
@@ -168,7 +167,6 @@ jobs:
           mv MAKII-Windows-x64-Setup.exe     MAKII-Windows-Setup.exe
           mv MAKII-Windows-x64-Portable.exe  MAKII-Windows-Portable.exe
           mv MAKII-Windows-arm64-Setup.exe   MAKII-Windows-ARM64-Setup.exe
-          mv MAKII-Windows-ia32-Setup.exe    MAKII-Windows-32bit-Setup.exe
           for f in MAKII-Linux-*; do
             n=$(echo "$f" | sed -E 's/-(x64|amd64|x86_64)\./\./; s/-(aarch64|arm64)\./-arm64./')
             [ "$f" != "$n" ] && mv "$f" "$n"
